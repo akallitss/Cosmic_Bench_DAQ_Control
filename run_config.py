@@ -52,7 +52,8 @@ class Config:
         # self.run_name = 'p2_det2_alignment_mesh_drift_scan_long_run_430_11-24-26'  # DAQ hung from 03:32 11-25 (drift 980), stopped 12:25
         # self.run_name = 'p2_det2_long_run_430_11-25-26'  # det2 had moved out of the M3 acceptance, stopped 17:06
         # self.run_name = 'p2_det2_long_run_430_repositioned_11-25-26'  # mesh tripped 01:07 11-26 (10 uA), good to 01:07
-        self.run_name = 'p2_det2_efficiency_batch2_430_11-26-26'
+        # self.run_name = 'p2_det2_efficiency_batch2_430_11-26-26'  # never taken: det2 mesh leak (~10 MOhm)
+        self.run_name = 'p2_det4_alignment_mesh_drift_scan_long_run_430_12-7-26'
         # self.data_out_dir = '/mnt/cosmic_data/Run/'
         # self.data_out_dir = '/data/cosmic_data/Run_MX/'
         self.base_out_dir = BASE_DATA_DIR
@@ -174,76 +175,69 @@ class Config:
         # M3 telescope (cards 0/3 ch 8-11, drift 500 / mesh 455) held at its
         # usual operating point throughout.
         # ---------------------------------------------------------------------
-        # P2_2 (det2) run series, started Tue 11-24-26 ~10:30, autonomous (~38 h).
-        # det2 on the P1 (lower) position, connectors 2-9 on FEU 6 (1-8) / FEU 7 (1-8),
-        # connectors 1/10 unplugged. HV on the P1 cables: mesh (1, 0) = 1.000,
-        # drift (1, 1) = 1.001. Operating point 430/730 (drift gap 300 V); was 440/740, see below.
-        # 440 V is the MAXIMUM mesh voltage for this detector — nothing goes above it.
-        #   1) 1 h alignment run at 430/730
+        # P2_4 (det4) run series, 12-7-26 — det4 put on the P1 (lower) position in
+        # det2's place, cabled EXACTLY like det2 was: connectors 2-9 -> FEU 6 (ch 1-8)
+        # then FEU 7 (ch 1-8), connectors 1/10 unplugged; HV mesh (1, 0) = 1.000,
+        # drift (1, 1) = 1.001. Operating point 430/730 (drift gap 300 V), as det2.
+        # Autonomous series (~41 h), ALL HV powers off at the end:
+        #   1) 30 min alignment run at 430/730
         #   2) mesh scan 420 -> 340 V in 10 V steps, drift stepped with the mesh
         #      (constant 300 V drift gap), 30 min/point (9 points, 4.5 h)
         #   3) drift scan at mesh 430: drift 430 (zero drift field) -> 1000 V in
         #      25 V steps (+ a final 1000 V point), 30 min/point (24 points, 12 h)
-        #   4) long efficiency run at 430/730 for 20 h, then ALL HV powers off
-        #      (power_off_hv_at_end = True).
-        # Pedestals: fresh 200 V pedestal run first, reused via 'latest'.
-        # FEU 7 dropped off the network on 11-23-26 until power-cycled; if the run
-        # stalls with "UdpSocket_Read failed ... con_id=7", power-cycle FEU 7.
-        # 11-24-26 10:35: at 440 V the mesh drew a steady 5-6 uA right after ramping
-        # (0.11 uA at 405 V; 0-0.24 uA at 440 the day before), so the operating point
-        # was lowered to 430/730 on the user's decision. 440 V remains the hard cap.
-        # 11-25-26: the 11-24 series hung at the drift 980 V point (FEU config errors
-        # on FEU 1/6 at 03:32, then RunCtrl up with 0 events for 8 h). Good data up to
-        # drift 955. After stopping and power-cycling FEUs 1/6/7, this run is ONLY the
-        # 20 h long run at 430/730 (only_long_run below); 980/1000 drift points skipped.
-        only_long_run = True
-        det2_mesh_op, det2_drift_op = 430, 730
-        det2_gap_op = det2_drift_op - det2_mesh_op  # 300 V
+        #   4) 24 h long efficiency run at 430/730.
+        # Nothing goes above the 430 V operating mesh voltage (guarded below).
+        # Pedestals: fresh 200 V pedestal run first (new detector), reused via 'latest'.
+        # Disk: ~5 GB/h -> ~200 GB for the whole series; check df before starting.
+        # (det2's 11-24 series hung at the drift 980 V point with FEU config errors —
+        #  if FDFs stop growing, power-cycle FEUs 1/6/7 and restart: resume=True skips
+        #  completed subruns.)
+        det4_mesh_op, det4_drift_op = 430, 730
+        det4_gap_op = det4_drift_op - det4_mesh_op  # 300 V
 
         def p2_hvs(mesh, drift):
-            assert mesh <= 440, 'det2 mesh must not exceed 440 V'
+            assert mesh <= det4_mesh_op, f'det4 mesh must not exceed {det4_mesh_op} V in this series'
             return {
                 0: {8: 500, 9: 500, 10: 500, 11: 500},  # M3 drift
-                1: {0: mesh, 1: drift, 2: 0, 3: 0},       # P2_2 mesh/drift on 1.000/1.001
+                1: {0: mesh, 1: drift, 2: 0, 3: 0},       # P2_4 mesh/drift on 1.000/1.001
                 3: {8: 455, 9: 455, 10: 455, 11: 455},  # M3 mesh
             }
 
         # 1) Alignment
-        if not only_long_run: self.sub_runs.append({
-            'sub_run_name': f'alignment_det2_{det2_mesh_op}_{det2_drift_op}',
-            'run_time': 60,  # Minutes
-            'hvs': p2_hvs(det2_mesh_op, det2_drift_op),
+        self.sub_runs.append({
+            'sub_run_name': f'alignment_det4_{det4_mesh_op}_{det4_drift_op}',
+            'run_time': 30,  # Minutes
+            'hvs': p2_hvs(det4_mesh_op, det4_drift_op),
         })
 
         # 2) Mesh scan, constant drift gap
-        for mesh in ([] if only_long_run else range(det2_mesh_op - 10, 340 - 1, -10)):
-            drift = mesh + det2_gap_op
+        for mesh in range(det4_mesh_op - 10, 340 - 1, -10):
+            drift = mesh + det4_gap_op
             self.sub_runs.append({
-                'sub_run_name': f'mesh_scan_det2_{mesh}_{drift}',
+                'sub_run_name': f'mesh_scan_det4_{mesh}_{drift}',
                 'run_time': 30,  # Minutes
                 'hvs': p2_hvs(mesh, drift),
             })
 
         # 3) Drift scan, mesh fixed at the operating point
-        _drift_points = list(range(det2_mesh_op, 1000 + 1, 25))
+        _drift_points = list(range(det4_mesh_op, 1000 + 1, 25))
         if _drift_points[-1] != 1000:
             _drift_points.append(1000)  # 25 V steps from 430 land on 980 — finish at 1000
-        for drift in ([] if only_long_run else _drift_points):
+        for drift in _drift_points:
             self.sub_runs.append({
-                'sub_run_name': f'drift_scan_det2_{det2_mesh_op}_{drift}',
+                'sub_run_name': f'drift_scan_det4_{det4_mesh_op}_{drift}',
                 'run_time': 30,  # Minutes
-                'hvs': p2_hvs(det2_mesh_op, drift),
+                'hvs': p2_hvs(det4_mesh_op, drift),
             })
 
-        # 4) Long efficiency run. 11-26-26: the repositioned 11-25 run lost the det2
-        #    mesh at 01:07 (10 uA trip, stayed off), leaving ~7.6 h good. Second batch
-        #    for efficiency statistics: 3 h at 430/730, then all HV powers off.
-        _long_minutes = 3 * 60
+        # 4) Long efficiency run, 24 h, then all HV powers off
         self.sub_runs.append({
-            'sub_run_name': f'long_run_det2_{det2_mesh_op}_{det2_drift_op}',
-            'run_time': _long_minutes,  # Minutes
-            'hvs': p2_hvs(det2_mesh_op, det2_drift_op),
+            'sub_run_name': f'long_run_det4_{det4_mesh_op}_{det4_drift_op}',
+            'run_time': 24 * 60,  # Minutes
+            'hvs': p2_hvs(det4_mesh_op, det4_drift_op),
         })
+
+        # (previous det2 series 11-24 .. 11-26-26: see git history, commit 9c633c8)
 
 
         # new_subrun = {
@@ -501,7 +495,10 @@ class Config:
         #                            'm3_bot_bot', 'm3_bot_top', 'm3_top_bot', 'm3_top_top']
         # 9-8-26: det5 (P2_5) is the only P2 detector in the bench, on the
         # P1 (lower) position and cabled to FEUs 6/7. P2_4 removed.
-        self.included_detectors = ['P2_2',
+        # 12-7-26: det4 (P2_4) on P1 in det2's place, same cabling. P2_2 removed.
+        # self.included_detectors = ['P2_2',
+        #                            'm3_bot_bot', 'm3_bot_top', 'm3_top_bot', 'm3_top_top']
+        self.included_detectors = ['P2_4',
                                    'm3_bot_bot', 'm3_bot_top', 'm3_top_bot', 'm3_top_top']
         # self.included_detectors = ['clas12_test',
         #                                    'm3_bot_bot', 'm3_bot_top', 'm3_top_bot', 'm3_top_top']
@@ -705,14 +702,15 @@ class Config:
             {
                 'name': 'P2_4',
                 'description': 'Bulked 9-7-26 by Alex+Enzo. Paper accidentally glued on the back '
-                               'side during frame gluing. Installed on the P2 (upper) position 7-20-26.',
+                               'side during frame gluing. On the P2 (upper) position 7-20-26; moved to '
+                               'the P1 (lower) position in det2\'s place 12-7-26.',
                 'det_type': 'P2',
                 'resist_type': 'none',
                 'bulked_from': 'Alex+Enzo',
                 'det_center_coords': {  # Center of detector
                     'x': 0,  # mm
                     'y': 0,  # mm
-                    'z': self.bench_geometry['p2_z'] + self.bench_geometry['board_thickness'],  # mm  P2 (upper) 7-20-26
+                    'z': self.bench_geometry['p1_z'] + self.bench_geometry['board_thickness'],  # mm  P1 (lower) 12-7-26
                 },
                 'det_orientation': {
                     'x': 0,  # deg  Rotation about x axis
@@ -720,35 +718,35 @@ class Config:
                     'z': 0,  # deg  Rotation about z axis
                 },
                 'hv_channels': {
-                    'drift': (1, 1),  # 1.001
+                    'drift': (1, 1),  # 1.001 (P1 cable, as det2 11-23-26)
                     'mesh': (1, 0),   # 1.000
                 },
-                # Cabling on the P2 position, 7-20-26. Readout starts at connector 3:
-                # connectors 3-6 fill FEU 7 (ch 1-8), then connector 7 is NOT connected,
-                # and connectors 8-9 go to FEU 6 ch 5-8. Connectors 1, 2, 10 disconnected.
-                # PROVISIONAL connector<->channel labels: which connector is truly the
-                # missing one is unconfirmed on the detector side. All physically
-                # connected channels (FEU 7 ch 1-8, FEU 6 ch 5-8) are read out regardless,
-                # so the exact connector mapping (and the real missing connector) is to be
-                # resolved afterward from the track-hit correlation (as done for P2_2).
+                # 12-7-26 on P1, cabled exactly as det2 was: connectors 2-9 -> FEU 6 (1-8)
+                # then FEU 7 (1-8); connectors 1 and 10 unplugged.
+                # (7-20-26 on P2 it was c3-6 -> FEU 7 ch 1-8, c8-9 -> FEU 6 ch 5-8, c7 missing.)
+                # det2 had connector 9 top read reversed; check det4's mapping from the
+                # alignment run (track-hit correlation) before trusting the orientation.
                 'dream_feus': {
-                    # 'c_1', 'c_2': disconnected (readout starts at connector 3)
-                    'c_3_bot': (7, 1),
-                    'c_3_top': (7, 2),
-                    'c_4_bot': (7, 3),
-                    'c_4_top': (7, 4),
-                    'c_5_bot': (7, 5),
-                    'c_5_top': (7, 6),
-                    'c_6_bot': (7, 7),
-                    'c_6_top': (7, 8),
-                    # 'c_7': not connected (provisional — verify from mapping)
-                    'c_8_bot': (6, 5),
-                    'c_8_top': (6, 6),
-                    'c_9_bot': (6, 7),
-                    'c_9_top': (6, 8),
-                    # 'c_10': disconnected
+                    'c_2_bot': (6, 1),
+                    'c_2_top': (6, 2),
+                    'c_3_bot': (6, 3),
+                    'c_3_top': (6, 4),
+                    'c_4_bot': (6, 5),
+                    'c_4_top': (6, 6),
+                    'c_5_bot': (6, 7),
+                    'c_5_top': (6, 8),
+                    'c_6_bot': (7, 1),
+                    'c_6_top': (7, 2),
+                    'c_7_bot': (7, 3),
+                    'c_7_top': (7, 4),
+                    'c_8_bot': (7, 5),
+                    'c_8_top': (7, 6),
+                    'c_9_bot': (7, 7),
+                    'c_9_top': (7, 8),
                 },
                 'dream_feu_orientation': {  # If connector is normal, inverted, rotated, or rotated_inverted
+                    'c_2_bot': 'rotated_inverted',
+                    'c_2_top': 'rotated_inverted',
                     'c_3_bot': 'rotated_inverted',
                     'c_3_top': 'rotated_inverted',
                     'c_4_bot': 'rotated_inverted',
@@ -757,6 +755,8 @@ class Config:
                     'c_5_top': 'rotated_inverted',
                     'c_6_bot': 'rotated_inverted',
                     'c_6_top': 'rotated_inverted',
+                    'c_7_bot': 'rotated_inverted',
+                    'c_7_top': 'rotated_inverted',
                     'c_8_bot': 'rotated_inverted',
                     'c_8_top': 'rotated_inverted',
                     'c_9_bot': 'rotated_inverted',
