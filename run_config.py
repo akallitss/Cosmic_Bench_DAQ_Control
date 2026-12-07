@@ -99,6 +99,9 @@ class Config:
             'data_out_dir': self.run_out_dir,
             'raw_daq_inner_dir': self.raw_daq_inner_dir,
             'copy_on_fly': True,  # True to copy raw data to out dir during run, False to copy after run
+            # 12-7-26: delete each scratch FDF in dream_run/ once its copy in Run/.../raw_daq_data/
+            # is verified (same size) and the file is closed -> no duplicate of the raw data on disk.
+            'remove_scratch_after_copy': True,
             'n_samples_per_waveform': 32,  # Number of samples per waveform to configure in DAQ
             'zero_suppress': False,  # True to run in zero suppression mode, False to run in full readout mode
             'pedestals_dir': f'{self.base_out_dir}pedestals/',  # None to ignore, else top directory for pedestal runs

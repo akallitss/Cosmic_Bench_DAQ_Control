@@ -111,6 +111,7 @@ def main():
                             copy_files_on_the_fly_thread = threading.Thread(
                                 target=copy_files_on_the_fly,
                                 args=(sub_run_dir, sub_run_out_raw_inner_dir, daq_finished),
+                                kwargs={'remove_src': bool(effective_info.get('remove_scratch_after_copy', False))},
                                 daemon=True,
                             )
                             copy_files_on_the_fly_thread.start()
@@ -160,7 +161,24 @@ def main():
     print('donzo')
 
 
-def copy_files_on_the_fly(sub_run_dir, sub_out_dir, daq_finished_event, check_interval=5, settle_time=15):
+_FDF_NAME_RE = re.compile(r'^(?P<stem>.*)_(?P<num>\d+)_(?P<feu>\d+)\.fdf$')
+
+
+def _closed_by_successor(file_name, names):
+    """True if RunCtrl has moved on to a later file for the same FEU (so file_name is closed)."""
+    m = _FDF_NAME_RE.match(file_name)
+    if not m:
+        return False
+    for other in names:
+        o = _FDF_NAME_RE.match(other)
+        if (o and o.group('stem') == m.group('stem') and o.group('feu') == m.group('feu')
+                and int(o.group('num')) > int(m.group('num'))):
+            return True
+    return False
+
+
+def copy_files_on_the_fly(sub_run_dir, sub_out_dir, daq_finished_event, check_interval=5, settle_time=15,
+                          remove_src=False):
     """
     Copy raw .fdf files from sub_run_dir into sub_out_dir as they complete.
 
@@ -174,6 +192,12 @@ def copy_files_on_the_fly(sub_run_dir, sub_out_dir, daq_finished_event, check_in
     raced ahead of the data (file_num_still_running() returns False for numbers
     that don't exist yet), so it incremented past the real files and copied
     nothing but the very first (pedestal) set.
+
+    remove_src=True (run_config dream_daq_info['remove_scratch_after_copy']) deletes
+    the scratch FDF in sub_run_dir once it is CLOSED (a later file exists for the
+    same FEU, or the DAQ has finished) and its copy in sub_out_dir has the same size
+    (re-copied first if the scratch file grew after the copy). This removes the
+    duplicate of every raw FDF on the data disk.
     """
     create_dir_if_not_exist(sub_out_dir)
 
@@ -201,9 +225,34 @@ def copy_files_on_the_fly(sub_run_dir, sub_out_dir, daq_finished_event, check_in
             except Exception as e:
                 print(f'On-the-fly copy failed for {file_name}: {e}')
 
+    removed = set()
+
+    def remove_closed_sources(daq_done):
+        if not remove_src:
+            return
+        try:
+            names = [n for n in os.listdir(sub_run_dir) if n.endswith('.fdf')]
+        except OSError:
+            return
+        for file_name in sorted(copied - removed):
+            if not daq_done and not _closed_by_successor(file_name, names):
+                continue  # RunCtrl may still be writing it
+            src = os.path.join(sub_run_dir, file_name)
+            dst = os.path.join(sub_out_dir, file_name)
+            try:
+                src_size = os.path.getsize(src)
+                if not os.path.exists(dst) or os.path.getsize(dst) != src_size:
+                    _atomic_copy(src, dst)  # scratch grew after the first copy: refresh it
+                if os.path.getsize(dst) == os.path.getsize(src):
+                    os.remove(src)
+                    removed.add(file_name)
+            except Exception as e:
+                print(f'Scratch cleanup skipped for {file_name}: {e}')
+
     # Phase 1: DAQ running -- copy only files whose size has settled.
     while not daq_finished_event.is_set():
         sweep(require_stable=True)
+        remove_closed_sources(daq_done=False)
         sleep(check_interval)
 
     # Phase 2: DAQ finished -- everything is complete. Sweep for a short settle
@@ -215,7 +264,9 @@ def copy_files_on_the_fly(sub_run_dir, sub_out_dir, daq_finished_event, check_in
         sweep(require_stable=False)
         sleep(check_interval)
     sweep(require_stable=False)
-    print(f'On-the-fly copy thread exiting ({len(copied)} files copied).')
+    remove_closed_sources(daq_done=True)
+    print(f'On-the-fly copy thread exiting ({len(copied)} files copied'
+          + (f', {len(removed)} scratch duplicates removed).' if remove_src else ').'))
 
 
 def _atomic_copy(src, dst):

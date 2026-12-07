@@ -51,6 +51,7 @@ class Config:
             'do_pedestal_threshold_run': True,   # Sys Action PedThrRun (bool/int/str → 0 or 1)
             'do_trigger_threshold_run': False,   # Sys Action TrgThrRun
             'do_data_run': True,                 # Sys Action DataRun
+            'remove_scratch_after_copy': False,  # pedestal run dir is the kept copy
         })
 
         # Point HV info at the pedestal output dir. (Everything else, including
