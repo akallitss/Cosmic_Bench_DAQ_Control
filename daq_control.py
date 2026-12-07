@@ -169,6 +169,15 @@ def main():
 
                     print(f'Finished with sub run {sub_run_name}, waiting 10 seconds before next run')
                     sleep(10)
+                else:
+                    # Trip guard (hv_control): the HV tripped or never reached its set values
+                    # while ramping. hv_control already dropped the .stop_run flag.
+                    print(f'[TRIP GUARD] {res} — sub run {sub_run_name} not started, stopping the run.')
+                    if config.hv_info['hv_monitoring']:
+                        hv.send('End Monitoring')
+                        hv.receive()
+                        hv.receive()
+                    break
         except KeyboardInterrupt:
             print('Run stopping.')
             if config.hv_info['hv_monitoring']:

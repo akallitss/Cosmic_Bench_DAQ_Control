@@ -145,6 +145,21 @@ class Config:
             'run_out_dir': self.run_out_dir,
             'hv_monitoring': True,  # True to monitor HV during run, False to not monitor
             'monitor_interval': 0.5,  # Seconds between HV monitoring reads (sub-second OK; ~0.1s query overhead/cycle)
+            # Trip guard (hv_control.py): if a channel this sub-run powers ON trips (goes OFF),
+            # sags > vmon_drop_v below its set value for n_vmon_low reads, or never finishes
+            # its ramp within ramp_timeout_min, the WHOLE run is stopped like stop_run.sh
+            # (sub-run left unmarked -> resume re-runs it) and all HV is powered off.
+            # Reason written to <run>/hv_trips.log and <run>/<subrun>/hv_trip.txt.
+            # Needs hv_control restarted after a git pull to take effect.
+            'trip_guard': {
+                'enabled': True,          # 12-7-26: on for the unattended det4 series; False = old behaviour
+                'n_power_off': 2,         # consecutive reads OFF (~1 s)
+                'vmon_drop_v': 20,        # V below set value ...
+                'n_vmon_low': 10,         # ... for ~5 s
+                'imon_max_ua': None,      # e.g. 8 to also stop on sustained current > 8 uA; None = off
+                'n_imon_high': 20,        # ~10 s above imon_max_ua
+                'ramp_timeout_min': 20,
+            },
         }
 
 
