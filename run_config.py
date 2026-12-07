@@ -200,8 +200,10 @@ class Config:
         # usual operating point throughout.
         # ---------------------------------------------------------------------
         # P2_4 (det4) run series, 12-7-26 — det4 put on the P1 (lower) position in
-        # det2's place, cabled EXACTLY like det2 was: connectors 2-9 -> FEU 6 (ch 1-8)
-        # then FEU 7 (ch 1-8), connectors 1/10 unplugged; HV mesh (1, 0) = 1.000,
+        # det2's place, cabled like det2 was: connectors 2-9 -> FEU 6 (ch 1-8)
+        # then FEU 7 (ch 1-8), connectors 1/10 unplugged — EXCEPT connectors 2 and 7,
+        # which cannot be plugged on the detector (high current): FEU 6 ch 1-2 and
+        # FEU 7 ch 3-4 are masked. HV mesh (1, 0) = 1.000,
         # drift (1, 1) = 1.001. Operating point 430/730 (drift gap 300 V), as det2.
         # Autonomous series (~41 h), ALL HV powers off at the end:
         #   1) 30 min alignment run at 430/730
@@ -750,9 +752,11 @@ class Config:
                 # (7-20-26 on P2 it was c3-6 -> FEU 7 ch 1-8, c8-9 -> FEU 6 ch 5-8, c7 missing.)
                 # det2 had connector 9 top read reversed; check det4's mapping from the
                 # alignment run (track-hit correlation) before trusting the orientation.
+                # 12-7-26: connectors 2 and 7 NOT plugged on the detector (plugging them draws
+                # high current), so FEU 6 ch 1-2 and FEU 7 ch 3-4 are masked (no readout).
                 'dream_feus': {
-                    'c_2_bot': (6, 1),
-                    'c_2_top': (6, 2),
+                    # 'c_2_bot': (6, 1),  # not plugged (high current)
+                    # 'c_2_top': (6, 2),  # not plugged (high current)
                     'c_3_bot': (6, 3),
                     'c_3_top': (6, 4),
                     'c_4_bot': (6, 5),
@@ -761,16 +765,16 @@ class Config:
                     'c_5_top': (6, 8),
                     'c_6_bot': (7, 1),
                     'c_6_top': (7, 2),
-                    'c_7_bot': (7, 3),
-                    'c_7_top': (7, 4),
+                    # 'c_7_bot': (7, 3),  # not plugged (high current)
+                    # 'c_7_top': (7, 4),  # not plugged (high current)
                     'c_8_bot': (7, 5),
                     'c_8_top': (7, 6),
                     'c_9_bot': (7, 7),
                     'c_9_top': (7, 8),
                 },
                 'dream_feu_orientation': {  # If connector is normal, inverted, rotated, or rotated_inverted
-                    'c_2_bot': 'rotated_inverted',
-                    'c_2_top': 'rotated_inverted',
+                    # 'c_2_bot': 'rotated_inverted',  # not plugged (high current)
+                    # 'c_2_top': 'rotated_inverted',  # not plugged (high current)
                     'c_3_bot': 'rotated_inverted',
                     'c_3_top': 'rotated_inverted',
                     'c_4_bot': 'rotated_inverted',
@@ -779,8 +783,8 @@ class Config:
                     'c_5_top': 'rotated_inverted',
                     'c_6_bot': 'rotated_inverted',
                     'c_6_top': 'rotated_inverted',
-                    'c_7_bot': 'rotated_inverted',
-                    'c_7_top': 'rotated_inverted',
+                    # 'c_7_bot': 'rotated_inverted',  # not plugged (high current)
+                    # 'c_7_top': 'rotated_inverted',  # not plugged (high current)
                     'c_8_bot': 'rotated_inverted',
                     'c_8_top': 'rotated_inverted',
                     'c_9_bot': 'rotated_inverted',
