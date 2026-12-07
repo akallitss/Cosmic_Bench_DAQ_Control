@@ -36,6 +36,43 @@ def _remove_flag(path):
         pass
 
 
+def _wait_for_start_time(start_time):
+    """Hold the run until config.start_time ('YYYY-MM-DD HH:MM:SS'); None/past = start now.
+
+    Nothing is touched while waiting (no HV, no DAQ): the servers are only contacted
+    after this returns. bash_scripts/stop_run.sh during the wait cancels the run.
+    Returns False if the run was cancelled.
+    """
+    if not start_time:
+        return True
+    try:
+        start_dt = datetime.strptime(start_time, '%Y-%m-%d %H:%M:%S')
+    except (TypeError, ValueError):
+        print(f'[start] Unparseable start_time {start_time!r} — starting now.')
+        return True
+    if start_dt <= datetime.now():
+        print(f'[start] start_time {start_time} already passed — starting now.')
+        return True
+    _remove_flag(STOP_RUN_FLAG)  # a stale flag must not cancel the scheduled run
+    print(f'[start] Run scheduled: waiting until {start_time} (stop_run.sh cancels).')
+    last_print = None
+    while True:
+        remaining = (start_dt - datetime.now()).total_seconds()
+        if remaining <= 0:
+            print(f'\n[start] {start_time} reached — starting run.')
+            return True
+        if os.path.exists(STOP_RUN_FLAG):
+            _remove_flag(STOP_RUN_FLAG)
+            print('\n[start] Stop requested while waiting — scheduled run cancelled.')
+            return False
+        minutes_left = int(remaining // 60)
+        if minutes_left != last_print:
+            last_print = minutes_left
+            print(f'\r[start] waiting for {start_time}: {minutes_left // 60} h {minutes_left % 60:02d} min left   ',
+                  end='', flush=True)
+        sleep(min(5.0, remaining))
+
+
 def main():
     print("Starting DAQ Control")
 
@@ -50,6 +87,8 @@ def main():
             config.load_from_file(config_path)
         elif config_path.endswith('.py'):
             pass
+    if not _wait_for_start_time(getattr(config, 'start_time', None)):
+        return
     config.start_time = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
 
     hv_ip, hv_port = config.hv_control_info['ip'], config.hv_control_info['port']
