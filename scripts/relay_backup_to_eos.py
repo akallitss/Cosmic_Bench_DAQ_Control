@@ -30,6 +30,7 @@ XROOTD = 'root://eospublic.cern.ch'
 XRD_BIN = os.path.expanduser('~/miniconda3/envs/xrootd/bin')
 STABLE_MIN = 3
 PASS_INTERVAL = 300
+PASS_MAX_S = 900   # after this, a pass stops working on older runs and restarts at the newest run
 KINIT_INTERVAL = 3600
 
 
@@ -100,12 +101,18 @@ def one_pass(only_runs):
     now = time.time()
     n_copied = n_failed = 0
     bytes_copied = 0
-    for g in groups:  # newest run first
+    t_pass = time.time()
+    for i, g in enumerate(groups):  # newest run first
+        if i > 0 and time.time() - t_pass > PASS_MAX_S:
+            log(f'pass time limit reached at {g} — back to the newest run first')
+            break
         files = list_rays_files([g])
         remote = eos_sizes(g)
         todo = sorted(rel for rel, (s, mt) in files.items()
                       if remote.get(rel) != s and now - mt > 60 * STABLE_MIN)
         for rel in todo:
+            if i > 0 and time.time() - t_pass > PASS_MAX_S:
+                break
             size = files[rel][0]
             t0 = time.time()
             if copy_file(rel, size):
@@ -133,13 +140,15 @@ def main():
             if not ok:
                 log(f'ALERT no valid CERN Kerberos ticket ({r.stderr.strip()[:120]}) — run: kinit -r 7d akallits@CERN.CH')
             last_kinit = time.time()
+        t0 = time.time()
         try:
             one_pass(set(args.runs) if args.runs else None)
         except Exception as e:
             log(f'ALERT pass failed: {e}')
         if args.once:
             break
-        time.sleep(PASS_INTERVAL)
+        if time.time() - t0 < PASS_MAX_S:  # short pass = caught up: wait; long pass = more backlog: go on
+            time.sleep(PASS_INTERVAL)
 
 
 if __name__ == '__main__':
