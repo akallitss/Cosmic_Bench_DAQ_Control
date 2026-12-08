@@ -76,7 +76,7 @@ class Config:
         # is run. daq_control waits (no HV/DAQ touched) until then; stop_run.sh cancels.
         # Set START_AT_NEXT_MIDNIGHT = False to start immediately. Once the run has
         # started (its output dir exists), a restart/resume starts immediately too.
-        START_AT_NEXT_MIDNIGHT = True
+        START_AT_NEXT_MIDNIGHT = False  # 12-8-26: start right after the pedestals instead
         if START_AT_NEXT_MIDNIGHT and not os.path.isdir(self.run_out_dir):
             _midnight = (datetime.now() + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
             self.start_time = _midnight.strftime('%Y-%m-%d %H:%M:%S')
