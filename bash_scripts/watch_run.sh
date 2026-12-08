@@ -51,8 +51,8 @@ while true; do
         tmux has-session -t "$s" 2>/dev/null || log "ALERT tmux session '$s' is gone"
     done
 
-    pane=$(tmux capture-pane -t daq_control -p 2>/dev/null | grep -v '^$' | tail -40)
-    dpane=$(tmux capture-pane -t dream_daq -p 2>/dev/null | grep -v '^$' | tail -40)
+    pane=$(tmux capture-pane -J -t daq_control -p 2>/dev/null | grep -v '^$' | tail -40)
+    dpane=$(tmux capture-pane -J -t dream_daq -p 2>/dev/null | grep -v '^$' | tail -40)
 
     err=$(printf '%s\n%s\n' "$pane" "$dpane" | grep -iE 'traceback|exception|refused|error|failed|missmatch' | tail -3)
     if [ -n "$err" ] && [ "$err" != "$prev_err" ]; then
@@ -102,7 +102,7 @@ while true; do
         log "SUBRUN $subrun started"
         last_subrun=$subrun
     fi
-    mesh=$(tmux capture-pane -t hv_control -p 2>/dev/null | grep 'Slot 1 Channel 0:' | tail -1 | sed 's/.*v mon=/v=/')
+    mesh=$(tmux capture-pane -J -t hv_control -p 2>/dev/null | grep 'Slot 1 Channel 0:' | tail -1 | sed 's/.*v mon=/v=/')
     log "OK subrun=${subrun:-?} datrun_fdfs=$nfdf newest_fdf_age=${age_min}min disk_free=${avail_gb:-?}G mesh(${mesh:-?})"
     sleep "$INTERVAL"
 done
