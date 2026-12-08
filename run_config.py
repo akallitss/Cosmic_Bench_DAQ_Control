@@ -54,7 +54,7 @@ class Config:
         # self.run_name = 'p2_det2_long_run_430_11-25-26'  # det2 had moved out of the M3 acceptance, stopped 17:06
         # self.run_name = 'p2_det2_long_run_430_repositioned_11-25-26'  # mesh tripped 01:07 11-26 (10 uA), good to 01:07
         # self.run_name = 'p2_det2_efficiency_batch2_430_11-26-26'  # never taken: det2 mesh leak (~10 MOhm)
-        self.run_name = 'p2_det4_alignment_mesh_drift_scan_long_run_430_12-7-26'
+        self.run_name = 'p2_det4_alignment_mesh_drift_scan_long_run_430_12-8-26'
         # self.data_out_dir = '/mnt/cosmic_data/Run/'
         # self.data_out_dir = '/data/cosmic_data/Run_MX/'
         self.base_out_dir = BASE_DATA_DIR
@@ -72,14 +72,12 @@ class Config:
         # Completion is tracked by a '.subrun_complete' marker written into each sub-run's out dir on success,
         # so the full sub_runs list (and thus run_config.json) stays intact while only unfinished sub-runs run.
         self.start_time = None  # '2024-06-03 15:30:00'  # 'YYYY-MM-DD HH:MM:SS' or None to start immediately
-        # 12-7-26: det4 series starts at the NEXT midnight after `python run_config.py`
-        # is run. daq_control waits (no HV/DAQ touched) until then; stop_run.sh cancels.
-        # Set START_AT_NEXT_MIDNIGHT = False to start immediately. Once the run has
+        # 12-8-26: det4 series starts at START_AT (daq_control waits, no HV/DAQ touched;
+        # stop_run.sh cancels). A time already passed = start immediately. Once the run has
         # started (its output dir exists), a restart/resume starts immediately too.
-        START_AT_NEXT_MIDNIGHT = False  # 12-8-26: start right after the pedestals instead
-        if START_AT_NEXT_MIDNIGHT and not os.path.isdir(self.run_out_dir):
-            _midnight = (datetime.now() + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
-            self.start_time = _midnight.strftime('%Y-%m-%d %H:%M:%S')
+        START_AT = '2026-12-08 10:30:00'  # None = start immediately
+        if START_AT and not os.path.isdir(self.run_out_dir):
+            self.start_time = START_AT
         self.write_all_dectors_to_json = False  # Only when making run config json template.
         self.gas = 'Ar/Iso 95/5'  # Gas type for run
         # self.gas = 'Ar/CO2/Iso 93/5/2'  # Gas type for run
