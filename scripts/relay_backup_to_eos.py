@@ -34,12 +34,37 @@ PASS_MAX_S = 900   # after this, a pass stops working on older runs and restarts
 KINIT_INTERVAL = 3600
 
 
+# Two Kerberos identities live in the KCM collection at once: CEA (ssh to rays via the
+# daplxa jump host) and CERN (xrootd to EOS). Only one is the "default", so each
+# subprocess is pointed at the right cache explicitly.
+CEA_REALM, CERN_REALM = '@EXTRA.CEA.FR', '@CERN.CH'
+
+
+def ccache(realm):
+    """Cache name holding a principal of this realm (from klist -l), or None."""
+    r = subprocess.run(['klist', '-l'], capture_output=True, text=True)
+    for line in r.stdout.splitlines()[2:]:
+        p = line.split()
+        if len(p) >= 2 and p[0].endswith(realm) and '(Expired)' not in line:
+            return p[1]
+    return None
+
+
+def env_for(realm):
+    env = dict(os.environ)
+    c = ccache(realm)
+    if c:
+        env['KRB5CCNAME'] = c
+    return env
+
+
 def log(msg):
     print(f'{datetime.now():%Y-%m-%d %H:%M:%S} {msg}', flush=True)
 
 
 def rays(cmd, timeout=600):
-    r = subprocess.run(['ssh', '-o', 'BatchMode=yes', RAYS, cmd], capture_output=True, text=True, timeout=timeout)
+    r = subprocess.run(['ssh', '-o', 'BatchMode=yes', RAYS, cmd], capture_output=True, text=True, timeout=timeout,
+                       env=env_for(CEA_REALM))
     if r.returncode != 0:
         raise RuntimeError(f'ssh rays failed ({r.returncode}): {r.stderr.strip()[:200]}')
     return r.stdout
@@ -60,7 +85,8 @@ def list_rays_files(subdirs):
 def eos_sizes(rel_dir):
     """{relpath under EOS_DIR: size} for files under EOS_DIR/rel_dir (empty if absent)."""
     base = f'{EOS_DIR}/{rel_dir}'
-    r = subprocess.run([f'{XRD_BIN}/xrdfs', XROOTD, 'ls', '-l', '-R', base], capture_output=True, text=True)
+    r = subprocess.run([f'{XRD_BIN}/xrdfs', XROOTD, 'ls', '-l', '-R', base], capture_output=True, text=True,
+                       env=env_for(CERN_REALM))
     sizes = {}
     if r.returncode != 0:
         return sizes
@@ -77,9 +103,9 @@ def eos_sizes(rel_dir):
 def copy_file(rel, size):
     src = shlex.quote(f'{SRC}/{rel}')
     url = f'{XROOTD}//{EOS_DIR}/{rel}'
-    with subprocess.Popen(['ssh', '-o', 'BatchMode=yes', RAYS, f'ionice -c3 nice -n 19 cat {src}'],
+    with subprocess.Popen(['ssh', '-o', 'BatchMode=yes', RAYS, f'ionice -c3 nice -n 19 cat {src}'], env=env_for(CEA_REALM),
                           stdout=subprocess.PIPE) as cat:
-        x = subprocess.run([f'{XRD_BIN}/xrdcp', '-f', '-p', '-s', '-', url], stdin=cat.stdout,
+        x = subprocess.run([f'{XRD_BIN}/xrdcp', '-f', '-p', '-s', '-', url], stdin=cat.stdout, env=env_for(CERN_REALM),
                            capture_output=True, text=True)
         cat.stdout.close()
         cat.wait()
@@ -135,10 +161,12 @@ def main():
     last_kinit = 0
     while True:
         if time.time() - last_kinit > KINIT_INTERVAL:
-            r = subprocess.run(['kinit', '-R'], capture_output=True, text=True)
-            ok = subprocess.run(['klist', '-s']).returncode == 0
-            if not ok:
-                log(f'ALERT no valid CERN Kerberos ticket ({r.stderr.strip()[:120]}) — run: kinit -r 7d akallits@CERN.CH')
+            for realm, user in ((CERN_REALM, 'akallits@CERN.CH'), (CEA_REALM, 'ak271430@EXTRA.CEA.FR')):
+                c = ccache(realm)
+                if c:
+                    subprocess.run(['kinit', '-R', '-c', c], capture_output=True)
+                if not c or subprocess.run(['klist', '-s', '-c', c]).returncode != 0:
+                    log(f'ALERT no valid {realm[1:]} Kerberos ticket — run in a terminal: kinit -r 7d {user}')
             last_kinit = time.time()
         t0 = time.time()
         try:
