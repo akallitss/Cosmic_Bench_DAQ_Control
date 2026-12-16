@@ -815,9 +815,9 @@ class Config:
                     'mesh': (1, 0),   # 1.000
                 },
                 # 12-16-26: connectors 1, 2, 3, 4, 8, 9, 10 cabled to FEU 6/7; 5-7 not cabled (5-8 = detached
-                # zones 3-4). The c2 TOP and c9 BOTTOM cables are not connected. ASSUMED FEU slots: the cables
-                # go in order (c1 bot -> FEU 6 input 1, ...), a missing half leaving its slot empty. Check with
-                # the alignment run (std_census finds moved/flipped halves) and correct here if needed.
+                # zones 3-4). The c2 TOP and c9 BOTTOM cables are not connected. FEU 7 inputs given by the user
+                # (12-16-26); FEU 6 ASSUMED in order (c1 bot -> input 1, ...), the missing c2 top leaving input 4
+                # empty. Check with the alignment run (std_census finds moved/flipped halves).
                 'dream_feus': {
                     'c_1_bot': (6, 1),
                     'c_1_top': (6, 2),
@@ -827,12 +827,14 @@ class Config:
                     'c_3_top': (6, 6),
                     'c_4_bot': (6, 7),
                     'c_4_top': (6, 8),
-                    'c_8_bot': (7, 1),
-                    'c_8_top': (7, 2),
-                    # 'c_9_bot': (7, 3),  # cable not connected 12-16-26
-                    'c_9_top': (7, 4),
-                    'c_10_bot': (7, 5),
-                    'c_10_top': (7, 6),
+                    # FEU 7 (user 12-16-26): inputs 1-2 empty; c8 on inputs 4 and 3 (in that order: bot 4,
+                    # top 3 - CHECK with the alignment run), c9 on 5 and 6, c10 on 7 and 8.
+                    'c_8_bot': (7, 4),
+                    'c_8_top': (7, 3),
+                    # 'c_9_bot': (7, 5),  # cable not connected 12-16-26
+                    'c_9_top': (7, 6),
+                    'c_10_bot': (7, 7),
+                    'c_10_top': (7, 8),
                 },
                 'dream_feu_orientation': {  # If connector is normal, inverted, rotated, or rotated_inverted
                     'c_1_bot': 'rotated_inverted',
