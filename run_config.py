@@ -827,10 +827,10 @@ class Config:
                     'c_3_top': (6, 6),
                     'c_4_bot': (6, 7),
                     'c_4_top': (6, 8),
-                    # FEU 7 (user 12-16-26): inputs 1-2 empty; c8 on inputs 4 and 3 (in that order: bot 4,
-                    # top 3 - CHECK with the alignment run), c9 on 5 and 6, c10 on 7 and 8.
-                    'c_8_bot': (7, 4),
-                    'c_8_top': (7, 3),
+                    # FEU 7 (user 12-16-26): inputs 1-2 empty; c8 on 3 (bot) and 4 (top), c9 on 5 and 6,
+                    # c10 on 7 and 8.
+                    'c_8_bot': (7, 3),
+                    'c_8_top': (7, 4),
                     # 'c_9_bot': (7, 5),  # cable not connected 12-16-26
                     'c_9_top': (7, 6),
                     'c_10_bot': (7, 7),
