@@ -211,10 +211,16 @@ class Config:
         #   2) mesh scan 400 -> 340 V in 10 V steps, drift = mesh + 300 V, 30 min/point (7 points, 3.5 h)
         #   3) drift scan at mesh 410: drift 410 (zero field) -> 910 V in 25 V steps, 30 min/point
         #      (21 points, 10.5 h)
-        #   4) 24 h long efficiency run at 410/710. ALL HV off at the end (~38.5 h in total).
+        #   4) long efficiency run at 410/710 until Monday 12-21-26 08:00 (user 12-18-26: statistics),
+        #      ~53 h if started ~noon Fri; ALL HV off at the end.
+        #      Its run_time is computed when `python run_config.py` runs: LONG_RUN_END minus now minus
+        #      the scans (29 subruns took 14.8 h in the det6 series incl. ramps), floored at 24 h.
+        #      NB a resume re-runs the long run from scratch with a recomputed (shorter) time.
+        # Disk 12-18 (159 GB free): ~2.15 GB/h raw + 0.6 GB/h decoded_root -> ~185 GB to Monday = too much,
+        #   so processor_config save_decoded=False for this run (decoded deleted once a segment's combined
+        #   hits exist; rebuild from raw for stage 13) -> ~147 GB.
         # Trip guard on: a trip stops the WHOLE series (resume=True re-runs the cut sub-run).
         # Pedestals: fresh 200 V pedestal run first (detector/cabling changed), reused via 'latest'.
-        # Disk: ~2 GB/h raw + derived files (det6 series ~75 GB raw) -> check df before starting.
         det3_mesh_op, det3_drift_op = 410, 710
         det3_gap_op = det3_drift_op - det3_mesh_op  # 300 V
 
@@ -250,10 +256,15 @@ class Config:
                 'hvs': p2_hvs(det3_mesh_op, drift),
             })
 
-        # 4) Long efficiency run, 24 h, then all HV powers off
+        # 4) Long efficiency run until LONG_RUN_END, then all HV powers off
+        LONG_RUN_END = datetime(2026, 12, 21, 8, 0)
+        scans_h = 14.8  # alignment + mesh + drift scans incl. ramps (det6 12-16-26: 16:25 -> 07:14)
+        long_run_min = int((LONG_RUN_END - datetime.now()).total_seconds() / 60 - scans_h * 60)
+        long_run_min = max(long_run_min, 24 * 60)
+        print(f'det3 long run: {long_run_min / 60:.1f} h (target end {LONG_RUN_END})')
         self.sub_runs.append({
             'sub_run_name': f'long_run_det3_{det3_mesh_op}_{det3_drift_op}',
-            'run_time': 24 * 60,  # Minutes
+            'run_time': long_run_min,  # Minutes
             'hvs': p2_hvs(det3_mesh_op, det3_drift_op),
         })
 

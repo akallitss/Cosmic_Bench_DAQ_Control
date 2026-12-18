@@ -57,7 +57,8 @@ CONFIG = {
 
     # Cleanup options
     'save_fdfs':    True,  # Keep raw FDF files after processing
-    'save_decoded': True,  # Keep decoded ROOT files after filtering/analysis
+    # 12-18-26: False for the det3 series to Monday (disk: decoded_root ~0.6 GB/h would not fit); rebuild from raw.
+    'save_decoded': False,  # Keep decoded ROOT files after filtering/analysis
 
     # Detector geometry for M3 filtering.
     # If null, the watcher will load detector info from each run's run_config.json automatically.
