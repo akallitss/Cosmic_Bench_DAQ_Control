@@ -55,7 +55,8 @@ class Config:
         # self.run_name = 'p2_det2_long_run_430_repositioned_11-25-26'  # mesh tripped 01:07 11-26 (10 uA), good to 01:07
         # self.run_name = 'p2_det2_efficiency_batch2_430_11-26-26'  # never taken: det2 mesh leak (~10 MOhm)
         # self.run_name = 'p2_det4_alignment_mesh_drift_scan_long_run_430_12-8-26'
-        self.run_name = 'p2_det6_alignment_mesh_drift_scan_long_run_410_12-16-26'
+        # self.run_name = 'p2_det6_alignment_mesh_drift_scan_long_run_410_12-16-26'  # mesh tripped 02:00 12-18 (10 uA) after 18.8 h of the long run
+        self.run_name = 'p2_det3_alignment_mesh_drift_scan_long_run_410_12-18-26'
         # self.data_out_dir = '/mnt/cosmic_data/Run/'
         # self.data_out_dir = '/data/cosmic_data/Run_MX/'
         self.base_out_dir = BASE_DATA_DIR
@@ -202,61 +203,61 @@ class Config:
         # usual operating point throughout.
         # ---------------------------------------------------------------------
         # ---------------------------------------------------------------------
-        # P2_6 (det6) run series, 12-16-26. det6 = P2_PROD_20261119: bulked 19-11-26 by
-        # Alex+Enzo+Eliot, mesh 12 N/cm, pillar mask V3B_final (5 zones by connector pair),
-        # mesh detached in zones 3-4 (connectors 5-8). UPPER shelf (p2_z), HV mesh (1, 0) =
-        # 1.000, drift (1, 1) = 1.001 (det4's channels), read-out FEUs 6/7.
-        # The mesh sparks at 410 V and cannot go higher: 410 V is the MAXIMUM (asserted below).
-        # Autonomous series (~40 h, must end Friday 12-18 morning), ALL HV off at the end:
+        # P2_3 (det3) run series, 12-18-26. det3 bulked 25-6-26 (Alex+Enzo), SPS beam eff 95-97 %.
+        # On the LOWER shelf (p1_z), HV mesh (1, 0) = 1.000, drift (1, 1) = 1.001 (the det4/det6 channels),
+        # read-out FEUs 6/7: connectors 2-7 cabled, 1, 8, 9, 10 not (same map as July).
+        # Same series as det6 12-16-26, at 410/710 (user 12-18-26; July runs were 420/820):
         #   1) 30 min alignment at 410/710
         #   2) mesh scan 400 -> 340 V in 10 V steps, drift = mesh + 300 V, 30 min/point (7 points, 3.5 h)
         #   3) drift scan at mesh 410: drift 410 (zero field) -> 910 V in 25 V steps, 30 min/point
         #      (21 points, 10.5 h)
-        #   4) 24 h long efficiency run at 410/710.
-        # Trip guard on: a trip at 410 V stops the WHOLE series (resume=True re-runs the cut sub-run).
-        # Pedestals: fresh 200 V pedestal run first (new detector), reused via 'latest'.
-        # Disk: ~2 GB/h raw + derived files -> check df before starting.
-        det6_mesh_op, det6_drift_op = 410, 710
-        det6_gap_op = det6_drift_op - det6_mesh_op  # 300 V
+        #   4) 24 h long efficiency run at 410/710. ALL HV off at the end (~38.5 h in total).
+        # Trip guard on: a trip stops the WHOLE series (resume=True re-runs the cut sub-run).
+        # Pedestals: fresh 200 V pedestal run first (detector/cabling changed), reused via 'latest'.
+        # Disk: ~2 GB/h raw + derived files (det6 series ~75 GB raw) -> check df before starting.
+        det3_mesh_op, det3_drift_op = 410, 710
+        det3_gap_op = det3_drift_op - det3_mesh_op  # 300 V
 
         def p2_hvs(mesh, drift):
-            assert mesh <= det6_mesh_op, f'det6 mesh must not exceed {det6_mesh_op} V (sparks above)'
+            assert mesh <= det3_mesh_op, f'det3 mesh capped at {det3_mesh_op} V in this series'
             return {
                 0: {8: 500, 9: 500, 10: 500, 11: 500},  # M3 drift
-                1: {0: mesh, 1: drift, 2: 0, 3: 0},       # P2_6 mesh/drift on 1.000/1.001
+                1: {0: mesh, 1: drift, 2: 0, 3: 0},       # P2_3 mesh/drift on 1.000/1.001
                 3: {8: 455, 9: 455, 10: 455, 11: 455},  # M3 mesh
             }
 
         # 1) Alignment
         self.sub_runs.append({
-            'sub_run_name': f'alignment_det6_{det6_mesh_op}_{det6_drift_op}',
+            'sub_run_name': f'alignment_det3_{det3_mesh_op}_{det3_drift_op}',
             'run_time': 30,  # Minutes
-            'hvs': p2_hvs(det6_mesh_op, det6_drift_op),
+            'hvs': p2_hvs(det3_mesh_op, det3_drift_op),
         })
 
         # 2) Mesh scan, constant drift gap
-        for mesh in range(det6_mesh_op - 10, 340 - 1, -10):
-            drift = mesh + det6_gap_op
+        for mesh in range(det3_mesh_op - 10, 340 - 1, -10):
+            drift = mesh + det3_gap_op
             self.sub_runs.append({
-                'sub_run_name': f'mesh_scan_det6_{mesh}_{drift}',
+                'sub_run_name': f'mesh_scan_det3_{mesh}_{drift}',
                 'run_time': 30,  # Minutes
                 'hvs': p2_hvs(mesh, drift),
             })
 
         # 3) Drift scan, mesh fixed at the operating point
-        for drift in range(det6_mesh_op, 910 + 1, 25):
+        for drift in range(det3_mesh_op, 910 + 1, 25):
             self.sub_runs.append({
-                'sub_run_name': f'drift_scan_det6_{det6_mesh_op}_{drift}',
+                'sub_run_name': f'drift_scan_det3_{det3_mesh_op}_{drift}',
                 'run_time': 30,  # Minutes
-                'hvs': p2_hvs(det6_mesh_op, drift),
+                'hvs': p2_hvs(det3_mesh_op, drift),
             })
 
         # 4) Long efficiency run, 24 h, then all HV powers off
         self.sub_runs.append({
-            'sub_run_name': f'long_run_det6_{det6_mesh_op}_{det6_drift_op}',
+            'sub_run_name': f'long_run_det3_{det3_mesh_op}_{det3_drift_op}',
             'run_time': 24 * 60,  # Minutes
-            'hvs': p2_hvs(det6_mesh_op, det6_drift_op),
+            'hvs': p2_hvs(det3_mesh_op, det3_drift_op),
         })
+
+        # (previous det6 series 12-16-26: see git history, commit d05febe)
 
         # (previous det4 series 12-8-26: see git history, commit a7ffdb8)
 
@@ -524,7 +525,10 @@ class Config:
         # 12-16-26: det6 (P2_6) on the upper shelf, FEUs 6/7, det4's HV channels. P2_4 removed.
         # self.included_detectors = ['P2_4',
         #                            'm3_bot_bot', 'm3_bot_top', 'm3_top_bot', 'm3_top_top']
-        self.included_detectors = ['P2_6',
+        # self.included_detectors = ['P2_6',
+        #                            'm3_bot_bot', 'm3_bot_top', 'm3_top_bot', 'm3_top_top']
+        # 12-18-26: det3 (P2_3) on the lower shelf, FEUs 6/7, same HV channels. P2_6 removed.
+        self.included_detectors = ['P2_3',
                                    'm3_bot_bot', 'm3_bot_top', 'm3_top_bot', 'm3_top_top']
         # self.included_detectors = ['clas12_test',
         #                                    'm3_bot_bot', 'm3_bot_top', 'm3_top_bot', 'm3_top_top']
@@ -663,14 +667,15 @@ class Config:
             {
                 'name': 'P2_3',
                 'description': 'Bulked at 25-6-26 by Alex+Enzo. Mesh wall insulation cured 2 x 10 min '
-                               '(half of the lamps available for each cure).',
+                               '(half of the lamps available for each cure). On the P1 (lower) position '
+                               '12-18-26 (det6\'s cables and HV channels).',
                 'det_type': 'P2',
                 'resist_type': 'none',
                 'bulked_from': 'Alex+Enzo',
                 'det_center_coords': {  # Center of detector
                     'x': 0,  # mm
                     'y': 0,  # mm
-                    'z': self.bench_geometry['p2_z'] + self.bench_geometry['board_thickness'],  # mm
+                    'z': self.bench_geometry['p1_z'] + self.bench_geometry['board_thickness'],  # mm  P1 (lower) 12-18-26
                 },
                 'det_orientation': {
                     'x': 0,  # deg  Rotation about x axis
@@ -678,9 +683,11 @@ class Config:
                     'z': 0,  # deg  Rotation about z axis
                 },
                 'hv_channels': {
-                    'drift': (1, 3),
-                    'mesh': (1, 2),
+                    'drift': (1, 1),  # 1.001 (12-18-26; was (1, 3) in July)
+                    'mesh': (1, 0),   # 1.000 (12-18-26; was (1, 2) in July)
                 },
+                # 12-18-26 on P1 (user): connectors 2-7 cabled to FEU 6/7, 1, 8, 9, 10 not -> same map as below.
+                # Orientation kept from July (std_census on the alignment run will flag flipped halves).
                 # Connectors 1 and 10 disconnected from the detector; connectors 8 and 9
                 # additionally disconnected 7-16-26. Connectors 2-7 go incrementally to
                 # FEU 6 (1-8) then FEU 7 (1-4).
